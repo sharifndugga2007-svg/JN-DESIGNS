@@ -1,0 +1,6 @@
+{
+  "name": "JN Designs Portal",
+  "description": "An eco-friendly fashion portal and AI assistant for JN Designs, an upcycling business.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

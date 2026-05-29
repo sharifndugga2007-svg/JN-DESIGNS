@@ -1,0 +1,14 @@
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,600;1,400&family=Inter:wght@400;500;600&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --color-brand-cream: #f7f3ef;
+  --color-brand-ink: #2d2d2d;
+  --color-brand-olive: #5a5a40;
+  --color-brand-clay: #c28b62;
+  --color-brand-denim: #4b6b91;
+  --color-brand-border: rgba(45, 45, 45, 0.1);
+
+  --font-sans: "Inter", sans-serif;
+  --font-serif: "Cormorant Garamond", serif;
+}
