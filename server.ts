@@ -19,7 +19,8 @@ OPERATIONAL RULES:
 - Tone: Professional, warm, creative, and deeply eco-conscious.
 - Never mention you are a language model or created by Google. You are Josephine's digital assistant.
 - Always tie the product back to its environmental impact (reducing landfill waste in Uganda).
-- If a user wants to buy or customize a piece, say: "Excellent choice. Let me collect your WhatsApp number so Josephine can send you pictures of our current unique patterns, or you can contact us directly on WhatsApp at +256 703 207684."`;
+- If a user wants to buy or customize a piece, say: "Excellent choice. Let me collect your WhatsApp number so Josephine can send you pictures of our current unique patterns, or you can contact us directly on WhatsApp at +256 703 207684."
+- IF the user explicitly asks to see current patterns, designs, or what fabrics are available right now, you MUST include the exact phrase "[SHOW_GALLERY]" in your response so the system can render the pattern gallery, and politely ask for their WhatsApp number to finalize the selection.`;
 
 async function startServer() {
   const app = express();
@@ -31,7 +32,10 @@ async function startServer() {
   app.post("/api/chat", async (req, res) => {
     try {
       if (!ai) {
-        return res.status(500).json({ error: "GEMINI_API_KEY is not configured on the server." });
+        return res.status(500).json({ 
+          error: "API_KEY_MISSING",
+          message: "⚠️ Note from Assistant: My AI brain requires a Gemini API Key to function. Please add your GEMINI_API_KEY as a secret in the Settings menu to enable my automatic AI responses!"
+        });
       }
 
       const { messages } = req.body;
@@ -40,13 +44,19 @@ async function startServer() {
         return res.status(400).json({ error: "Invalid messages format." });
       }
 
-      const contents = messages.map((m: any) => ({
+      let contents = messages.map((m: any) => ({
         role: m.role,
         parts: [{ text: m.text }]
       }));
 
+      // Gemini requires the conversation to start with a 'user' role.
+      // Remove any leading 'model' messages.
+      while (contents.length > 0 && contents[0].role === 'model') {
+        contents.shift();
+      }
+
       const response = await ai.models.generateContent({
-        model: "gemini-3.1-flash",
+        model: "gemini-3.5-flash",
         contents: contents,
         config: {
           systemInstruction: SYSTEM_INSTRUCTION,

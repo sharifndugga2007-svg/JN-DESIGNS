@@ -1,12 +1,21 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Leaf, ShoppingBag, MessageCircle, X, ChevronRight, Recycle, ChevronLeft, Share2, Plus, Minus, Download } from 'lucide-react';
+import { Send, Leaf, ShoppingBag, MessageCircle, X, ChevronRight, Recycle, ChevronLeft, Share2, Plus, Minus, Download, Volume2, VolumeX } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import Markdown from 'react-markdown';
 import { jsPDF } from 'jspdf';
+import { playPopSound, playTapSound } from './audio';
 
 import duffelImg from './assets/images/patchwork_duffel_bag_1780047925734.png';
 import backpackImg from './assets/images/striped_backpack_1780047942457.png';
 import jacketImg from './assets/images/denim_bag_1780047963234.png';
+
+import kitengeImg from './assets/images/kitenge_pattern_1780049154089.png';
+import ankaraImg from './assets/images/ankara_pattern_1780049173480.png';
+import denimImg from './assets/images/denim_patchwork_1780049191666.png';
+
+import studioSortingImg from './assets/images/sorting_fabrics_1780050705065.png';
+import studioSewingImg from './assets/images/sewing_process_1780050721878.png';
+import studioFinishingImg from './assets/images/finishing_touches_1780050738447.png';
 
 type Role = 'user' | 'model';
 interface Message {
@@ -59,6 +68,18 @@ const TESTIMONIALS = [
   }
 ];
 
+const PATTERNS = [
+  { id: 1, name: 'Vibrant Kitenge', image: kitengeImg },
+  { id: 2, name: 'Traditional Ankara', image: ankaraImg },
+  { id: 3, name: 'Upcycled Denim Patchwork', image: denimImg }
+];
+
+const STUDIO_TOUR = [
+  { id: 1, title: 'Material Sourcing & Recovery', description: 'Every piece begins in the markets of Kampala where we rescue second-hand denim and offcut Kitenge fabrics from entering landfills.', image: studioSortingImg },
+  { id: 2, title: 'Handcrafted Assembly', description: 'Our local artisans meticulously measure, cut, and stitch the recovered materials on vintage machines, bringing the patchworks to life.', image: studioSewingImg },
+  { id: 3, title: 'Artisan Finishing', description: 'Jackets and bags are hand-painted with traditional African motifs, guaranteeing that no two creations are ever exactly the same.', image: studioFinishingImg }
+];
+
 const FAQS = [
   {
     id: 1,
@@ -82,11 +103,13 @@ export default function App() {
   const [isChatOpen, setIsChatOpen] = useState(false);
   const [hasAutoOpened, setHasAutoOpened] = useState(false);
   const [currentTestimonial, setCurrentTestimonial] = useState(0);
+  const [currentTourStep, setCurrentTourStep] = useState(0);
   const [isProductsLoaded, setIsProductsLoaded] = useState(false);
   const [email, setEmail] = useState('');
   const [isSubscribed, setIsSubscribed] = useState(false);
+  const [isSoundEnabled, setIsSoundEnabled] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
-    { role: 'model', text: "Hello! I'm Josephine's digital assistant. Welcome to JN Designs. How can I help you discover our upcycled, eco-friendly fashion today?" }
+    { role: 'model', text: "Hello! I'm Josephine's automatic AI digital assistant. Welcome to JN Designs. How can I help you discover our upcycled, eco-friendly fashion today? You can ask me to see our current patterns or ask about any of our eco-products!" }
   ]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -161,7 +184,7 @@ export default function App() {
       doc.text(isUser ? "You:" : "JN Designs:", 20, y);
       doc.setFont("helvetica", "normal");
       
-      const cleanText = msg.text.replace(/\*\*/g, '');
+      const cleanText = msg.text.replace(/\*\*/g, '').replace('[SHOW_GALLERY]', '');
       const textLines = doc.splitTextToSize(cleanText, 170);
       
       if (y + (textLines.length * 6) + 10 > 280) {
@@ -179,6 +202,8 @@ export default function App() {
   const handleSend = async () => {
     if (!input.trim() || isLoading) return;
 
+    if (isSoundEnabled) playPopSound();
+
     const userMsg = input.trim();
     setInput('');
     const newMessages = [...messages, { role: 'user', text: userMsg } as Message];
@@ -194,11 +219,16 @@ export default function App() {
         body: JSON.stringify({ messages: newMessages }),
       });
 
+      const data = await response.json();
+
       if (!response.ok) {
+        if (data.error === "API_KEY_MISSING") {
+          setMessages((prev) => [...prev, { role: 'model', text: data.message }]);
+          return;
+        }
         throw new Error('Failed to fetch response');
       }
 
-      const data = await response.json();
       setMessages((prev) => [...prev, { role: 'model', text: data.text }]);
     } catch (error) {
       console.error(error);
@@ -214,6 +244,16 @@ export default function App() {
 
   const prevTestimonial = () => {
     setCurrentTestimonial((prev) => (prev - 1 + TESTIMONIALS.length) % TESTIMONIALS.length);
+  };
+
+  const nextTourStep = () => {
+    if (isSoundEnabled) playTapSound();
+    setCurrentTourStep((prev) => (prev + 1) % STUDIO_TOUR.length);
+  };
+
+  const prevTourStep = () => {
+    if (isSoundEnabled) playTapSound();
+    setCurrentTourStep((prev) => (prev - 1 + STUDIO_TOUR.length) % STUDIO_TOUR.length);
   };
 
   const handleSubscribe = (e: React.FormEvent) => {
@@ -320,6 +360,7 @@ export default function App() {
                     <img 
                       src={product.image} 
                       alt={product.name}
+                      loading="lazy"
                       className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-700 rounded-lg"
                     />
                     {i === 0 && <span className="absolute top-6 left-6 bg-brand-olive text-white text-[10px] px-2 py-1 rounded uppercase tracking-wider">Bestseller</span>}
@@ -408,6 +449,94 @@ export default function App() {
                   aria-label={`Go to testimonial ${i + 1}`}
                 />
               ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Virtual Tour Section */}
+        <section className="py-24 px-6 bg-white border-t border-brand-border">
+          <div className="max-w-6xl mx-auto">
+            <div className="text-center mb-16">
+              <div className="text-brand-clay text-[11px] uppercase tracking-widest font-semibold mb-4">
+                Behind The Scenes
+              </div>
+              <h3 className="text-4xl font-serif font-light text-brand-ink mb-6">Virtual Studio Tour</h3>
+              <p className="max-w-2xl mx-auto text-brand-ink/70 leading-relaxed text-[15px]">
+                Take a glimpse into our Kampala studio and see how discarded materials are lovingly transformed into unique wearable art.
+              </p>
+            </div>
+            
+            <div className="relative rounded-2xl overflow-hidden bg-brand-cream border border-brand-border shadow-sm group">
+              <div className="flex flex-col md:flex-row h-full md:h-[500px]">
+                {/* Image Side */}
+                <div className="w-full md:w-3/5 h-64 md:h-full relative overflow-hidden bg-brand-olive/5">
+                  <AnimatePresence mode="wait">
+                    <motion.img
+                      key={currentTourStep}
+                      src={STUDIO_TOUR[currentTourStep].image}
+                      alt={STUDIO_TOUR[currentTourStep].title}
+                      initial={{ opacity: 0, scale: 1.05 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.5 }}
+                      className="absolute inset-0 w-full h-full object-cover"
+                      loading="lazy"
+                    />
+                  </AnimatePresence>
+                </div>
+                
+                {/* Content Side */}
+                <div className="w-full md:w-2/5 p-8 md:p-12 flex flex-col justify-center relative">
+                  <div className="absolute top-8 right-8 text-brand-olive/20 font-serif text-6xl font-light">
+                    0{currentTourStep + 1}
+                  </div>
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={currentTourStep}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -10 }}
+                      transition={{ duration: 0.3 }}
+                      className="relative z-10"
+                    >
+                      <h4 className="text-2xl font-serif text-brand-ink mb-4">{STUDIO_TOUR[currentTourStep].title}</h4>
+                      <p className="text-brand-ink/70 leading-relaxed">
+                        {STUDIO_TOUR[currentTourStep].description}
+                      </p>
+                    </motion.div>
+                  </AnimatePresence>
+                  
+                  <div className="flex items-center gap-4 mt-12 z-10">
+                    <button 
+                      onClick={prevTourStep}
+                      className="w-10 h-10 flex items-center justify-center rounded-full border border-brand-border text-brand-ink hover:bg-brand-olive hover:text-white transition-colors"
+                      aria-label="Previous tour step"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <div className="flex gap-2">
+                      {STUDIO_TOUR.map((_, i) => (
+                        <button
+                          key={i}
+                          onClick={() => {
+                            if (isSoundEnabled) playTapSound();
+                            setCurrentTourStep(i);
+                          }}
+                          className={`w-2 h-2 rounded-full transition-all duration-300 ${i === currentTourStep ? 'bg-brand-olive w-6' : 'bg-brand-border hover:bg-brand-olive/50'}`}
+                          aria-label={`Go to step ${i + 1}`}
+                        />
+                      ))}
+                    </div>
+                    <button 
+                      onClick={nextTourStep}
+                      className="w-10 h-10 flex items-center justify-center rounded-full border border-brand-border text-brand-ink hover:bg-brand-olive hover:text-white transition-colors"
+                      aria-label="Next tour step"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </section>
@@ -573,14 +702,22 @@ export default function App() {
                   JN
                 </div>
                 <div>
-                  <h3 className="font-semibold text-base text-brand-ink">Brand Assistant</h3>
+                  <h3 className="font-semibold text-base text-brand-ink">Automatic AI Assistant</h3>
                   <p className="text-xs text-brand-ink/60 flex items-center">
-                    <span className="w-2 h-2 bg-[#4caf50] rounded-full inline-block mr-1.5"></span>
-                    Always online for you
+                    <span className="w-2 h-2 bg-[#4caf50] rounded-full inline-block mr-1.5 animate-pulse"></span>
+                    Powered by AI • Always Online
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-1">
+                <button 
+                  onClick={() => setIsSoundEnabled(!isSoundEnabled)}
+                  className="p-2 text-brand-ink/50 hover:text-brand-ink hover:bg-brand-cream rounded-full transition-colors"
+                  aria-label="Toggle Sound"
+                  title="Toggle Sound"
+                >
+                  {isSoundEnabled ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
+                </button>
                 <button 
                   onClick={generatePDF}
                   className="p-2 text-brand-ink/50 hover:text-brand-ink hover:bg-brand-cream rounded-full transition-colors"
@@ -601,30 +738,57 @@ export default function App() {
 
             {/* Chat Messages */}
             <div className="flex-1 overflow-y-auto p-8 space-y-6 bg-gradient-to-b from-white to-brand-cream">
-              {messages.map((msg, index) => (
-                <motion.div 
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  key={index} 
-                  className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
-                >
-                  <div 
-                    className={`max-w-[85%] rounded-[20px] p-4 text-[14px] leading-[1.5] ${
-                      msg.role === 'user' 
-                        ? 'bg-brand-olive text-white rounded-br-sm' 
-                        : 'bg-brand-cream border border-brand-border text-brand-ink rounded-bl-sm'
-                    }`}
+              {messages.map((msg, index) => {
+                const hasGallery = msg.role === 'model' && msg.text.includes('[SHOW_GALLERY]');
+                const displayText = msg.text.replace('[SHOW_GALLERY]', '').trim();
+
+                return (
+                  <motion.div 
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    key={index} 
+                    className={`flex flex-col gap-3 ${msg.role === 'user' ? 'items-end' : 'items-start'}`}
                   >
-                    {msg.role === 'model' ? (
-                      <div className="prose prose-sm font-sans text-brand-ink opacity-90 max-w-none">
-                        <Markdown>{msg.text}</Markdown>
-                      </div>
-                    ) : (
-                      <p className="text-[14px]">{msg.text}</p>
+                    <div 
+                      className={`max-w-[85%] rounded-[20px] p-4 text-[14px] leading-[1.5] ${
+                        msg.role === 'user' 
+                          ? 'bg-brand-olive text-white rounded-br-sm' 
+                          : 'bg-brand-cream border border-brand-border text-brand-ink rounded-bl-sm'
+                      }`}
+                    >
+                      {msg.role === 'model' ? (
+                        <div className="prose prose-sm font-sans text-brand-ink opacity-90 max-w-none">
+                          <Markdown>{displayText}</Markdown>
+                        </div>
+                      ) : (
+                        <p className="text-[14px]">{displayText}</p>
+                      )}
+                    </div>
+                    
+                    {hasGallery && (
+                      <motion.div 
+                        initial={{ opacity: 0, scale: 0.95 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        transition={{ delay: 0.2 }}
+                        className="w-full max-w-[90%] overflow-x-auto pb-4 pt-2 hide-scrollbar flex gap-3"
+                      >
+                        {PATTERNS.map((pattern) => (
+                          <div 
+                            key={pattern.id} 
+                            className="shrink-0 w-32 flex flex-col gap-2 cursor-pointer"
+                            onClick={() => { if (isSoundEnabled) playTapSound(); }}
+                          >
+                            <div className="w-full h-32 rounded-xl overflow-hidden shadow-sm border border-brand-border">
+                              <img src={pattern.image} alt={pattern.name} loading="lazy" className="w-full h-full object-cover hover:scale-110 transition-transform duration-500" />
+                            </div>
+                            <span className="text-[11px] font-medium text-brand-ink/70 text-center">{pattern.name}</span>
+                          </div>
+                        ))}
+                      </motion.div>
                     )}
-                  </div>
-                </motion.div>
-              ))}
+                  </motion.div>
+                );
+              })}
               {isLoading && (
                 <div className="flex justify-start">
                   <div className="bg-brand-cream border border-brand-border rounded-[20px] rounded-bl-sm p-4 flex items-center gap-2 text-brand-ink/50">
